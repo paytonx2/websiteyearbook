@@ -1,0 +1,300 @@
+/* ===== Admin: ล็อคอิน + แก้ไขข้อมูล ===== */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => YB.esc(s);
+  const SESSION = "yb-admin-session";
+  const MBTI = ["", "INTJ","INTP","ENTJ","ENTP","INFJ","INFP","ENFJ","ENFP","ISTJ","ISFJ","ESTJ","ESFJ","ISTP","ISFP","ESTP","ESFP"];
+  const CATS = [["events","Events"],["activities","Activities"],["portraits","Portraits"],["others","Others"]];
+  let tab = "members", editing = null, galCat = "all";
+
+  const loggedIn = () => sessionStorage.getItem(SESSION) === "1";
+  const save = async (msg = "บันทึกแล้ว") => {
+    try { await YBStore.save(YB.data); YB.render(); YB.toast(msg); }
+    catch (e) { console.error(e); YB.toast("บันทึกไม่สำเร็จ: " + e.message); }
+  };
+  const uid = (p) => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  /* ---------- image resize ---------- */
+  function readImage(file, max = 1200, q = 0.86) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL("image/jpeg", q));
+        };
+        img.onerror = rej; img.src = fr.result;
+      };
+      fr.onerror = rej; fr.readAsDataURL(file);
+    });
+  }
+
+  /* ---------- login ---------- */
+  const modal = $("#loginModal"), form = $("#loginForm");
+  function openLogin() { modal.hidden = false; $("#loginError").textContent = ""; form.reset(); setTimeout(() => form.username.focus(), 50); }
+  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-close]")) modal.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const auth = await YBStore.getAuth();
+    const ok = form.username.value.trim() === auth.username && (await sha256(form.password.value)) === auth.passwordHash;
+    if (!ok) { $("#loginError").textContent = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"; form.password.value = ""; return; }
+    sessionStorage.setItem(SESSION, "1");
+    document.body.classList.add("is-admin");
+    modal.hidden = true;
+    openPanel();
+  });
+
+  function open() { loggedIn() ? openPanel() : openLogin(); }
+  $("#adminBtn").addEventListener("click", open);
+  if (loggedIn()) document.body.classList.add("is-admin");
+
+  /* ---------- panel ---------- */
+  const panel = $("#admin"), main = $("#adminMain");
+  function openPanel() { panel.hidden = false; document.body.style.overflow = "hidden"; draw(); }
+  function closePanel() { panel.hidden = true; document.body.style.overflow = ""; editing = null; }
+  $("#adminClose").addEventListener("click", closePanel);
+  $("#adminLogout").addEventListener("click", () => {
+    sessionStorage.removeItem(SESSION); document.body.classList.remove("is-admin"); closePanel(); YB.toast("ออกจากระบบแล้ว");
+  });
+  $$(".admin-side [data-tab]").forEach((b) => b.addEventListener("click", () => {
+    tab = b.dataset.tab; editing = null;
+    $$(".admin-side [data-tab]").forEach((x) => x.classList.toggle("active", x === b));
+    draw();
+  }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) modal.hidden = true; });
+
+  function draw() {
+    ({ members: drawMembers, gallery: drawGallery, site: drawSite, settings: drawSettings })[tab]();
+    main.scrollTop = 0;
+  }
+
+  /* ---------- members ---------- */
+  function drawMembers() {
+    const ms = YB.data.members;
+    main.innerHTML = `
+      <div class="admin-bar"><div><h2>สมาชิก</h2><p class="hint">เพิ่ม/แก้ไขการ์ดสมาชิก · ตำแหน่งแรกจะแสดงบนการ์ด ส่วนทั้งหมดจะแสดงตอนเอาเมาส์ชี้</p></div>
+        <button class="btn-gold" id="addMember">+ เพิ่มสมาชิก</button></div>
+      <div id="editorSlot"></div>
+      <div class="a-list">${ms.map((m, i) => `
+        <div class="a-item" data-id="${esc(m.id)}">
+          <img src="${esc(m.photo || "assets/badge.png")}" alt="" style="object-position:50% ${m.focus ?? 18}%" />
+          <div><h4>${esc(m.name)}${m.sample ? ' <small style="color:#b39a78">(ตัวอย่าง)</small>' : ""}</h4>
+            <p>${esc(m.year)}${m.mbti ? " · " + esc(m.mbti) : ""} · ${esc((m.positions || []).join(", "))}</p></div>
+          <div class="a-actions">
+            <button class="move" data-act="up" ${i === 0 ? "disabled" : ""} title="เลื่อนขึ้น">↑</button>
+            <button class="move" data-act="down" ${i === ms.length - 1 ? "disabled" : ""} title="เลื่อนลง">↓</button>
+            <button data-act="edit">แก้ไข</button><button class="del" data-act="del">ลบ</button></div>
+        </div>`).join("") || '<p class="hint">ยังไม่มีสมาชิก</p>'}</div>`;
+    $("#addMember").onclick = () => { editing = { id: uid("m"), name: "", year: YB.data.site.year, mbti: "", photo: "", positions: [], focus: 18, _new: true }; memberEditor(); };
+    main.querySelector(".a-list").onclick = async (e) => {
+      const b = e.target.closest("button[data-act]"); if (!b) return;
+      const id = b.closest(".a-item").dataset.id, i = ms.findIndex((m) => m.id === id);
+      if (b.dataset.act === "edit") { editing = JSON.parse(JSON.stringify(ms[i])); memberEditor(); }
+      if (b.dataset.act === "del" && confirm(`ลบ "${ms[i].name}" ออกจากหนังสือรุ่น?`)) { ms.splice(i, 1); await save("ลบแล้ว"); drawMembers(); }
+      if (b.dataset.act === "up" && i > 0) { [ms[i - 1], ms[i]] = [ms[i], ms[i - 1]]; await save("ย้ายแล้ว"); drawMembers(); }
+      if (b.dataset.act === "down" && i < ms.length - 1) { [ms[i + 1], ms[i]] = [ms[i], ms[i + 1]]; await save("ย้ายแล้ว"); drawMembers(); }
+    };
+  }
+  function memberEditor() {
+    const m = editing, slot = $("#editorSlot");
+    slot.innerHTML = `
+      <form class="editor" id="mForm">
+        <div class="preview"><div id="mPreview"></div>
+          <label class="field">รูปโปรไฟล์<input type="file" name="photo" accept="image/*" /></label>
+          <label class="field">ตำแหน่งรูป (ขึ้น/ลง)<input type="range" name="focus" min="0" max="100" value="${m.focus ?? 18}" /></label>
+        </div>
+        <div>
+          <h3 style="margin-top:0;font-family:var(--thai);color:var(--gold-hi);font-weight:500">${m._new ? "เพิ่มสมาชิกใหม่" : "แก้ไขสมาชิก"}</h3>
+          <label class="field">ชื่อ<input name="name" value="${esc(m.name)}" required placeholder="เช่น Adrian Pheyton" /></label>
+          <div class="two">
+            <label class="field">ปีการศึกษา<input name="year" value="${esc(m.year)}" /></label>
+            <label class="field">MBTI<select name="mbti">${MBTI.map((t) => `<option ${t === m.mbti ? "selected" : ""} value="${t}">${t || "—"}</option>`).join("")}</select></label>
+          </div>
+          <label class="field">ตำแหน่งและหน้าที่<textarea name="positions" rows="5" placeholder="บรรทัดละ 1 ตำแหน่ง">${esc((m.positions || []).join("\n"))}</textarea>
+            <small>บรรทัดละ 1 ตำแหน่ง — บรรทัดแรกจะแสดงบนหน้าการ์ด</small></label>
+          <div class="form-actions"><button type="button" class="btn-ghost" id="mCancel">ยกเลิก</button><button class="btn-gold">บันทึก</button></div>
+        </div>
+      </form>`;
+    const f = $("#mForm");
+    const pv = () => {
+      const pos = f.positions.value.split("\n").map((s) => s.trim()).filter(Boolean);
+      $("#mPreview").innerHTML = YB.cardHTML({ name: f.name.value || "Name Surname", year: f.year.value, photo: m.photo,
+        focus: +f.focus.value, positions: pos }, { static: true });
+      YB.fitNames();
+    };
+    pv();
+    f.addEventListener("input", pv);
+    f.photo.addEventListener("change", async () => {
+      const file = f.photo.files[0]; if (!file) return;
+      m.photo = await readImage(file, 900); pv();
+    });
+    $("#mCancel").onclick = () => { editing = null; slot.innerHTML = ""; };
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      Object.assign(m, {
+        name: f.name.value.trim(), year: f.year.value.trim(), mbti: f.mbti.value, focus: +f.focus.value,
+        positions: f.positions.value.split("\n").map((s) => s.trim()).filter(Boolean),
+      });
+      delete m.sample;
+      const ms = YB.data.members, i = ms.findIndex((x) => x.id === m.id);
+      const isNew = m._new; delete m._new;
+      if (i >= 0) ms[i] = m; else ms.push(m);
+      editing = null;
+      await save(isNew ? "เพิ่มสมาชิกแล้ว" : "บันทึกแล้ว");
+      drawMembers();
+    });
+    slot.scrollIntoView({ behavior: "smooth" });
+  }
+
+  /* ---------- gallery ---------- */
+  function drawGallery() {
+    const gs = YB.data.gallery;
+    const list = gs.filter((g) => galCat === "all" || g.category === galCat);
+    main.innerHTML = `
+      <div class="admin-bar"><div><h2>แกลเลอรี</h2><p class="hint">อัปโหลดได้ทีละหลายรูป · เลือกหมวดก่อนอัปโหลด</p></div></div>
+      <div class="box"><h3>อัปโหลดรูปใหม่</h3>
+        <div class="two"><label class="field">หมวด<select id="upCat">${CATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+        <label class="field">รูปภาพ<input type="file" id="upFiles" accept="image/*" multiple /></label></div>
+      </div>
+      <div class="chips" id="galChips">${[["all","All"], ...CATS].map(([v, l]) => `<button data-c="${v}" class="${v === galCat ? "active" : ""}">${l}</button>`).join("")}</div>
+      <div class="a-list">${list.map((g) => `
+        <div class="a-item g" data-id="${esc(g.id)}">
+          <img src="${esc(g.src)}" alt="" />
+          <div class="two" style="gap:8px">
+            <input class="cap" value="${esc(g.caption)}" placeholder="คำบรรยายภาพ" style="background:rgba(0,0,0,.4);border:1px solid rgba(217,178,106,.35);color:var(--text);padding:7px 10px;font-family:var(--thai)" />
+            <select class="cat" style="background:rgba(0,0,0,.4);border:1px solid rgba(217,178,106,.35);color:var(--text);padding:7px 10px">${CATS.map(([v, l]) => `<option value="${v}" ${v === g.category ? "selected" : ""}>${l}</option>`).join("")}</select>
+          </div>
+          <div class="a-actions"><button class="del" data-act="del">ลบ</button></div>
+        </div>`).join("") || '<p class="hint">ยังไม่มีรูปในหมวดนี้</p>'}</div>`;
+    $("#galChips").onclick = (e) => { const b = e.target.closest("button"); if (b) { galCat = b.dataset.c; drawGallery(); } };
+    $("#upFiles").onchange = async (e) => {
+      const files = [...e.target.files]; if (!files.length) return;
+      YB.toast(`กำลังอัปโหลด ${files.length} รูป…`);
+      const cat = $("#upCat").value;
+      for (const file of files) gs.unshift({ id: uid("g"), src: await readImage(file, 1600, 0.85), caption: file.name.replace(/\.[^.]+$/, ""), category: cat });
+      await save(`เพิ่ม ${files.length} รูปแล้ว`); drawGallery();
+    };
+    const listEl = main.querySelector(".a-list");
+    listEl.onchange = async (e) => {
+      const it = e.target.closest(".a-item"); if (!it) return;
+      const g = gs.find((x) => x.id === it.dataset.id);
+      if (e.target.classList.contains("cap")) g.caption = e.target.value;
+      if (e.target.classList.contains("cat")) g.category = e.target.value;
+      await save();
+    };
+    listEl.onclick = async (e) => {
+      const b = e.target.closest("[data-act=del]"); if (!b) return;
+      const i = gs.findIndex((x) => x.id === b.closest(".a-item").dataset.id);
+      if (confirm("ลบรูปนี้?")) { gs.splice(i, 1); await save("ลบแล้ว"); drawGallery(); }
+    };
+  }
+
+  /* ---------- site info ---------- */
+  function drawSite() {
+    const s = YB.data.site;
+    const pf = s.professor = s.professor || {};
+    let pfPhoto = pf.photo || "";
+    main.innerHTML = `
+      <h2>ข้อมูลเว็บ</h2><p class="hint">ข้อความที่แสดงบนหน้าเว็บ</p>
+      <form id="sForm">
+        <div class="box"><h3>ทั่วไป</h3>
+          <div class="two"><label class="field">ชื่อบ้าน<input name="house" value="${esc(s.house)}" /></label>
+          <label class="field">ปีการศึกษา<input name="year" value="${esc(s.year)}" /></label></div>
+          <div class="two"><label class="field">คำขวัญ (มุมขวาบน)<input name="tagline" value="${esc(s.tagline)}" /></label>
+          <label class="field">คำบรรยายใต้หัวข้อ<input name="heroSubtitle" value="${esc(s.heroSubtitle)}" /></label></div>
+        </div>
+        <div class="box"><h3>หน้า About</h3>
+          <label class="field">หัวข้อ<input name="aboutTitle" value="${esc(s.aboutTitle)}" /></label>
+          <label class="field">เนื้อหา<textarea name="aboutText" rows="6">${esc(s.aboutText)}</textarea><small>ขึ้นบรรทัดใหม่ = ย่อหน้าใหม่</small></label>
+        </div>
+        <div class="box"><h3>ศาสตราจารย์ประจำบ้าน (หน้า About)</h3>
+          <div style="display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:start">
+            <img id="pfPrev" src="${esc(pf.photo || "assets/badge.png")}" alt="" style="width:120px;aspect-ratio:3/4;object-fit:cover;object-position:50% ${pf.focus ?? 12}%;border:2px solid var(--gold);box-shadow:0 0 0 3px var(--crimson)" />
+            <div>
+              <div class="two"><label class="field">ชื่อ<input name="pfName" value="${esc(pf.name)}" /></label>
+              <label class="field">ตำแหน่ง<input name="pfPosition" value="${esc(pf.position)}" /></label></div>
+              <label class="field">คำโปรย (เหนือชื่อ)<input name="pfTitle" value="${esc(pf.title)}" /></label>
+              <label class="field">ประวัติ / ข้อความสั้น ๆ<textarea name="pfBio" rows="3">${esc(pf.bio)}</textarea></label>
+              <div class="two"><label class="field">รูป<input type="file" name="pfPhoto" accept="image/*" /></label>
+              <label class="field">ตำแหน่งรูป (ขึ้น/ลง)<input type="range" name="pfFocus" min="0" max="100" value="${pf.focus ?? 12}" /></label></div>
+              <small style="color:var(--muted);font-family:var(--thai)">เว้นชื่อว่างไว้ = ซ่อนส่วนนี้</small>
+            </div>
+          </div>
+        </div>
+        <div class="box"><h3>หน้า Contact</h3>
+          <label class="field">ช่องทางติดต่อ<textarea name="contacts" rows="5">${esc((s.contacts || []).map((c) => [c.label, c.value, c.href].filter((x, i) => i < 2 || x).join(" | ")).join("\n"))}</textarea>
+            <small>บรรทัดละ 1 ช่องทาง รูปแบบ: ชื่อ | ข้อความ | ลิงก์ (ลิงก์ใส่หรือไม่ใส่ก็ได้)</small></label>
+        </div>
+        <div class="form-actions" style="max-width:720px"><button class="btn-gold">บันทึก</button></div>
+      </form>`;
+    $("#sForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      ["house", "year", "tagline", "heroSubtitle", "aboutTitle", "aboutText"].forEach((k) => (s[k] = f[k].value.trim()));
+      s.contacts = f.contacts.value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((p) => p[0])
+        .map(([label, value = "", href = ""]) => ({ label, value, href }));
+      Object.assign(pf, { name: f.pfName.value.trim(), position: f.pfPosition.value.trim(), title: f.pfTitle.value.trim(),
+        bio: f.pfBio.value.trim(), focus: +f.pfFocus.value, photo: pfPhoto });
+      await save();
+    };
+    const sf = $("#sForm");
+    sf.pfFocus.oninput = () => ($("#pfPrev").style.objectPosition = `50% ${sf.pfFocus.value}%`);
+    sf.pfPhoto.onchange = async () => {
+      const file = sf.pfPhoto.files[0]; if (!file) return;
+      pfPhoto = await readImage(file, 900); $("#pfPrev").src = pfPhoto;
+    };
+  }
+
+  /* ---------- settings ---------- */
+  function drawSettings() {
+    main.innerHTML = `
+      <h2>ตั้งค่า / สำรองข้อมูล</h2>
+      <p class="hint">ข้อมูลทั้งหมดเก็บอยู่ในเบราว์เซอร์เครื่องนี้ — ควรกด "ส่งออก" เก็บไว้เป็นไฟล์เสมอ</p>
+      <form class="box" id="pwForm"><h3>เปลี่ยนชื่อผู้ใช้ / รหัสผ่าน</h3>
+        <label class="field">ชื่อผู้ใช้ใหม่<input name="u" required /></label>
+        <div class="two"><label class="field">รหัสผ่านใหม่<input name="p1" type="password" minlength="6" required /></label>
+        <label class="field">ยืนยันรหัสผ่าน<input name="p2" type="password" required /></label></div>
+        <div class="form-actions"><button class="btn-gold">เปลี่ยนรหัสผ่าน</button></div>
+      </form>
+      <div class="box"><h3>สำรองข้อมูล</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn-gold" id="exp">ส่งออกเป็นไฟล์ (.json)</button>
+          <label class="btn-ghost" style="cursor:pointer">นำเข้าจากไฟล์<input type="file" id="imp" accept="application/json" hidden /></label>
+          <button class="btn-ghost btn-danger" id="rst">คืนค่าเริ่มต้นทั้งหมด</button>
+        </div>
+      </div>`;
+    YBStore.getAuth().then((a) => ($("#pwForm").u.value = a.username));
+    $("#pwForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.p1.value !== f.p2.value) return YB.toast("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+      await YBStore.setAuth({ username: f.u.value.trim(), passwordHash: await sha256(f.p1.value) });
+      f.p1.value = f.p2.value = ""; YB.toast("เปลี่ยนรหัสผ่านแล้ว");
+    };
+    $("#exp").onclick = () => {
+      const blob = new Blob([JSON.stringify(YB.data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `yearbook-${YB.data.site.year}-backup.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $("#imp").onchange = async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const d = JSON.parse(await file.text());
+        if (!d.site || !Array.isArray(d.members) || !Array.isArray(d.gallery)) throw new Error("รูปแบบไฟล์ไม่ถูกต้อง");
+        YB.data = d; await save("นำเข้าข้อมูลแล้ว");
+      } catch (err) { YB.toast("นำเข้าไม่สำเร็จ: " + err.message); }
+    };
+    $("#rst").onclick = async () => {
+      if (!confirm("ลบข้อมูลที่แก้ไขทั้งหมดและกลับไปใช้ค่าเริ่มต้น? (ย้อนกลับไม่ได้ ถ้าไม่ได้ส่งออกไว้)")) return;
+      await YBStore.reset(); YB.data = YBStore.defaults(); YB.render(); YB.toast("คืนค่าเริ่มต้นแล้ว");
+    };
+  }
+
+  window.YBAdmin = { open };
+})();
