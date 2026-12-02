@@ -105,9 +105,16 @@
   }
   App.cardHTML = cardHTML;
   App.fitNames = () => requestAnimationFrame(fitNames);
+  /* ลำดับสมาชิก: "az" = เรียงชื่อ A-Z อัตโนมัติ, "manual" = ตามที่แอดมินจัดเอง */
+  const byName = new Intl.Collator(["en", "th"], { sensitivity: "base", numeric: true });
+  App.compareNames = (a, b) => byName.compare((a.name || "").trim(), (b.name || "").trim());
+  App.orderedMembers = () => {
+    const ms = App.data.members;
+    return App.data.site.memberSort === "manual" ? ms.slice() : ms.slice().sort(App.compareNames);
+  };
   function renderMembers() {
     const q = ($("#memberSearch").value || "").trim().toLowerCase();
-    const list = App.data.members.filter((m) =>
+    const list = App.orderedMembers().filter((m) =>
       !q || [m.name, m.mbti, m.year, ...(m.positions || [])].join(" ").toLowerCase().includes(q));
     $("#cards").innerHTML = list.map(cardHTML).join("");
     $("#membersEmpty").hidden = list.length > 0;

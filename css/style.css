@@ -654,3 +654,9 @@ body[data-page="home"] .foot { background: #0c0404; }
 /* v9 — กรอบสมาชิกแบบเรียบ มุมทอง (ช่องรูป: x 73–953, y 78–1421 จาก 1024×1536)
    กรอบก่อนหน้า: member-frame-thin-crest.webp */
 .mcard-photo { left: 6.9%; top: 4.9%; width: 86.4%; height: 87.9%; }
+
+/* แถบเลือกการเรียงลำดับสมาชิก (หน้า Admin) */
+.sort-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: -6px 0 18px; padding: 12px 14px;
+  border: 1px solid rgba(217,178,106,.25); background: rgba(30,10,9,.45); }
+.sort-label { font-family: var(--thai); color: var(--gold-hi); font-size: 14px; }
+.sort-bar small { font-family: var(--thai); color: var(--muted); font-size: 13px; }

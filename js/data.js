@@ -5,6 +5,7 @@ window.YB_DEFAULTS = {
     year: "2008",
     tagline: "Courage · Bravery · Determination",
     heroSubtitle: "Gryffindor House",
+    memberSort: "az",
     aboutTitle: "The Class of 2008",
     aboutText:
       "หนังสือรุ่นเล่มนี้บันทึกเรื่องราวของเหล่าสมาชิกบ้านกริฟฟินดอร์ ปีการศึกษา 2008\n" +

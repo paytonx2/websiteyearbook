@@ -87,10 +87,21 @@
 
   /* ---------- members ---------- */
   function drawMembers() {
-    const ms = YB.data.members;
+    const auto = YB.data.site.memberSort !== "manual";
+    const ms = YB.orderedMembers();
     main.innerHTML = `
       <div class="admin-bar"><div><h2>สมาชิก</h2><p class="hint">เพิ่ม/แก้ไขการ์ดสมาชิก · ตำแหน่งแรกจะแสดงบนการ์ด ส่วนทั้งหมดจะแสดงตอนเอาเมาส์ชี้</p></div>
         <button class="btn-gold" id="addMember">+ เพิ่มสมาชิก</button></div>
+      <div class="sort-bar">
+        <span class="sort-label">ลำดับบนหน้าเว็บ</span>
+        <div class="chips" style="margin:0">
+          <button data-sort="az" class="${auto ? "active" : ""}">A–Z อัตโนมัติ</button>
+          <button data-sort="manual" class="${auto ? "" : "active"}">จัดลำดับเอง</button>
+        </div>
+        <small>${auto
+          ? "เรียงตามชื่ออัตโนมัติ — กดลูกศร ↑ ↓ เพื่อเปลี่ยนเป็นจัดลำดับเอง"
+          : "ใช้ลำดับที่จัดเอง — สมาชิกใหม่จะถูกแทรกตามตัวอักษรให้ แล้วค่อยเลื่อนได้"}</small>
+      </div>
       <div id="editorSlot"></div>
       <div class="a-list">${ms.map((m, i) => `
         <div class="a-item" data-id="${esc(m.id)}">
@@ -102,14 +113,36 @@
             <button class="move" data-act="down" ${i === ms.length - 1 ? "disabled" : ""} title="เลื่อนลง">↓</button>
             <button data-act="edit">แก้ไข</button><button class="del" data-act="del">ลบ</button></div>
         </div>`).join("") || '<p class="hint">ยังไม่มีสมาชิก</p>'}</div>`;
+    main.querySelector(".sort-bar .chips").onclick = async (e) => {
+      const b = e.target.closest("button[data-sort]"); if (!b || b.classList.contains("active")) return;
+      if (b.dataset.sort === "az") {
+        YB.data.site.memberSort = "az";
+        await save("เรียงชื่อ A–Z อัตโนมัติแล้ว");
+      } else {
+        YB.data.members = YB.orderedMembers();
+        YB.data.site.memberSort = "manual";
+        await save("เปลี่ยนเป็นจัดลำดับเองแล้ว");
+      }
+      drawMembers();
+    };
     $("#addMember").onclick = () => { editing = { id: uid("m"), name: "", year: YB.data.site.year, mbti: "", photo: "", positions: [], focus: 18, _new: true }; memberEditor(); };
     main.querySelector(".a-list").onclick = async (e) => {
       const b = e.target.closest("button[data-act]"); if (!b) return;
       const id = b.closest(".a-item").dataset.id, i = ms.findIndex((m) => m.id === id);
-      if (b.dataset.act === "edit") { editing = JSON.parse(JSON.stringify(ms[i])); memberEditor(); }
-      if (b.dataset.act === "del" && confirm(`ลบ "${ms[i].name}" ออกจากหนังสือรุ่น?`)) { ms.splice(i, 1); await save("ลบแล้ว"); drawMembers(); }
-      if (b.dataset.act === "up" && i > 0) { [ms[i - 1], ms[i]] = [ms[i], ms[i - 1]]; await save("ย้ายแล้ว"); drawMembers(); }
-      if (b.dataset.act === "down" && i < ms.length - 1) { [ms[i + 1], ms[i]] = [ms[i], ms[i + 1]]; await save("ย้ายแล้ว"); drawMembers(); }
+      const act = b.dataset.act;
+      if (act === "edit") { editing = JSON.parse(JSON.stringify(ms[i])); memberEditor(); }
+      if (act === "del" && confirm(`ลบ "${ms[i].name}" ออกจากหนังสือรุ่น?`)) {
+        YB.data.members = YB.data.members.filter((m) => m.id !== id); await save("ลบแล้ว"); drawMembers();
+      }
+      if ((act === "up" && i > 0) || (act === "down" && i < ms.length - 1)) {
+        const j = act === "up" ? i - 1 : i + 1;
+        [ms[j], ms[i]] = [ms[i], ms[j]];
+        const wasAuto = YB.data.site.memberSort !== "manual";
+        YB.data.members = ms;                    // ms คือลำดับที่เห็นอยู่ ใช้เป็นลำดับใหม่
+        YB.data.site.memberSort = "manual";
+        await save(wasAuto ? "ย้ายแล้ว — เปลี่ยนเป็นจัดลำดับเอง" : "ย้ายแล้ว");
+        drawMembers();
+      }
     };
   }
   function memberEditor() {
@@ -155,7 +188,12 @@
       delete m.sample;
       const ms = YB.data.members, i = ms.findIndex((x) => x.id === m.id);
       const isNew = m._new; delete m._new;
-      if (i >= 0) ms[i] = m; else ms.push(m);
+      if (i >= 0) ms[i] = m;
+      else {
+        // สมาชิกใหม่: แทรกตามตัวอักษร (ในโหมด A–Z ลำดับจะถูกเรียงให้อยู่แล้ว)
+        const at = ms.findIndex((x) => YB.compareNames(x, m) > 0);
+        if (at < 0) ms.push(m); else ms.splice(at, 0, m);
+      }
       editing = null;
       await save(isNew ? "เพิ่มสมาชิกแล้ว" : "บันทึกแล้ว");
       drawMembers();
