@@ -238,18 +238,12 @@
             </div>
           </div>
         </div>
-        <div class="box"><h3>หน้า Contact</h3>
-          <label class="field">ช่องทางติดต่อ<textarea name="contacts" rows="5">${esc((s.contacts || []).map((c) => [c.label, c.value, c.href].filter((x, i) => i < 2 || x).join(" | ")).join("\n"))}</textarea>
-            <small>บรรทัดละ 1 ช่องทาง รูปแบบ: ชื่อ | ข้อความ | ลิงก์ (ลิงก์ใส่หรือไม่ใส่ก็ได้)</small></label>
-        </div>
         <div class="form-actions" style="max-width:720px"><button class="btn-gold">บันทึก</button></div>
       </form>`;
     $("#sForm").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
       ["house", "year", "tagline", "heroSubtitle", "aboutTitle", "aboutText"].forEach((k) => (s[k] = f[k].value.trim()));
-      s.contacts = f.contacts.value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((p) => p[0])
-        .map(([label, value = "", href = ""]) => ({ label, value, href }));
       Object.assign(pf, { name: f.pfName.value.trim(), position: f.pfPosition.value.trim(), title: f.pfTitle.value.trim(),
         bio: f.pfBio.value.trim(), focus: +f.pfFocus.value, photo: pfPhoto });
       await save();

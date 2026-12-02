@@ -32,7 +32,7 @@ button { font: inherit; cursor: pointer; }
   background: #120606 url("../assets/bg-members.jpg") center top / cover no-repeat;
   transition: background-image .6s ease;
 }
-body[data-page="gallery"] #scene, body[data-page="contact"] #scene { background-image: url("../assets/bg-gallery.jpg"); }
+body[data-page="gallery"] #scene { background-image: url("../assets/bg-gallery.jpg"); }
 body[data-page="home"] #scene { background-image: none; background-color: #0c0404; }
 #scene::after {
   content: ""; position: absolute; inset: 0;
@@ -266,21 +266,6 @@ body.is-admin .nav-admin { background: var(--crimson); color: var(--gold-hi); bo
   clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); box-shadow: inset 0 0 0 2px var(--gold); filter: drop-shadow(0 0 8px rgba(255,170,80,.6)); }
 .pager button.arrow { font-size: 30px; }
 
-/* ---------- CONTACT ---------- */
-.letter { max-width: 640px; margin: 0 auto; padding: 46px 48px 40px; position: relative; text-align: center;
-  background: linear-gradient(170deg, #efdcb4, #d9bd88 60%, #c6a46c); color: #3b1f10;
-  box-shadow: 0 30px 70px rgba(0,0,0,.7), inset 0 0 60px rgba(120,70,20,.35); border-radius: 2px; }
-.letter::before { content: ""; position: absolute; inset: 12px; border: 1px solid rgba(110,60,20,.4); pointer-events: none; }
-.seal { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); width: 64px; height: 64px; border-radius: 50%;
-  display: grid; place-items: center; color: #f3c98a; font-size: 24px;
-  background: radial-gradient(circle at 35% 30%, #d0393d, #7d1519 60%, #4a0a0c); box-shadow: 0 6px 14px rgba(0,0,0,.5), inset 0 0 0 4px rgba(0,0,0,.18); }
-.letter-lead { font-family: var(--serif); font-size: 26px; margin: 8px 0 24px; letter-spacing: .06em; color: #5a1a12; }
-.contact-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; text-align: left; }
-.contact-list li { display: flex; align-items: baseline; gap: 10px; font-size: 19px; }
-.c-label { font-family: var(--serif); font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #6d2216; }
-.c-dots { flex: 1; border-bottom: 1px dotted rgba(80,40,15,.55); }
-.c-val { font-family: var(--thai); font-size: 16px; }
-.c-val a { color: #7d1519; }
 
 /* ---------- footer ---------- */
 .foot { text-align: center; padding: 10px 0 30px; color: var(--muted); font-family: var(--serif); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; }
@@ -399,8 +384,6 @@ body[data-page="home"] .foot { background: #0c0404; }
   .editor { grid-template-columns: 1fr; }
   .editor .preview { max-width: 220px; margin: 0 auto; }
   .two { grid-template-columns: 1fr; }
-  .letter { padding: 40px 22px 30px; }
-  .contact-list li { flex-wrap: wrap; } .c-dots { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-scroll .chev { animation: none; } }
 
@@ -528,7 +511,7 @@ body[data-page="home"] .foot { background: #0c0404; }
 :root { --label-size: 12px; --label-track: .14em; --value: #f6e8cc; }
 
 /* ป้ายกำกับภาษาอังกฤษ: ตัวเล็ก ตัวพิมพ์ใหญ่ สีทอง เหมือนกันทุกที่ */
-.card-row b, .prof-info dt, .stats span, .c-label {
+.card-row b, .prof-info dt, .stats span {
   font-family: var(--serif); font-weight: 500; font-size: var(--label-size); letter-spacing: var(--label-track);
   text-transform: uppercase; color: var(--gold); }
 

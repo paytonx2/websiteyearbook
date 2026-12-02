@@ -4,7 +4,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  const PAGES = ["home", "about", "members", "gallery", "contact"];
+  const PAGES = ["home", "about", "members", "gallery"];
   const PER_PAGE = 9;
   const App = (window.YB = { data: null, render: null, esc, toast });
   let galleryCat = "all", galleryPage = 1, lbList = [], lbIndex = 0;
@@ -34,10 +34,6 @@
     $("#aboutText").innerHTML = String(s.aboutText || "").split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join("");
     $("#statMembers").textContent = d.members.filter((m) => !m.sample).length;
     $("#statPhotos").textContent = d.gallery.length;
-    $("#contactList").innerHTML = (s.contacts || []).map((c) => {
-      const val = c.href ? `<a href="${esc(c.href)}" target="_blank" rel="noopener">${esc(c.value)}</a>` : esc(c.value);
-      return `<li><span class="c-label">${esc(c.label)}</span><span class="c-dots"></span><span class="c-val">${val}</span></li>`;
-    }).join("");
     $$(".ornament").forEach((o) => { if (!o.children.length) o.innerHTML = CREST(); });
     const pr = s.professor;
     $("#headHouse").hidden = !(pr && pr.name);

@@ -10,11 +10,6 @@ window.YB_DEFAULTS = {
       "หนังสือรุ่นเล่มนี้บันทึกเรื่องราวของเหล่าสมาชิกบ้านกริฟฟินดอร์ ปีการศึกษา 2008\n" +
       "ทุกใบหน้า ทุกตำแหน่ง และทุกความทรงจำ ถูกเก็บรักษาไว้ในหน้ากระดาษแห่งเวทมนตร์นี้\n" +
       "เพื่อให้ความกล้าหาญของพวกเราไม่มีวันจางหาย",
-    contacts: [
-      { label: "Owl Post", value: "yearbook@gryffindor.house", href: "" },
-      { label: "Common Room", value: "Gryffindor Tower, 7th Floor", href: "" },
-      { label: "Discord", value: "Gryffindor 2008", href: "" }
-    ],
     professor: {
       name: "Lokasunder De Gauvain",
       position: "Head Professor of Potions",
