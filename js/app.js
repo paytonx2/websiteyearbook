@@ -313,5 +313,7 @@
   })();
 
   /* ---------- Boot ---------- */
-  YBStore.load().then((d) => { App.data = d; render(); route(); document.body.classList.add("ready"); });
+  YBStore.load()
+    .catch((e) => { console.error(e); App.loadFailed = true; toast("โหลดข้อมูลจากเซิร์ฟเวอร์ไม่สำเร็จ — แสดงข้อมูลเริ่มต้นแทน"); return YBStore.defaults(); })
+    .then((d) => { App.data = d; render(); route(); document.body.classList.add("ready"); });
 })();

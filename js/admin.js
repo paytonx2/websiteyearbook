@@ -3,15 +3,22 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => YB.esc(s);
-  const SESSION = "yb-admin-session";
+  const REMOTE = YBStore.mode === "supabase";
   const MBTI = ["", "INTJ","INTP","ENTJ","ENTP","INFJ","INFP","ENFJ","ENFP","ISTJ","ISFJ","ESTJ","ESFJ","ISTP","ISFP","ESTP","ESFP"];
   const CATS = [["events","Events"],["activities","Activities"],["portraits","Portraits"],["others","Others"]];
   let tab = "members", editing = null, galCat = "all";
 
-  const loggedIn = () => sessionStorage.getItem(SESSION) === "1";
+  let saving = false;
   const save = async (msg = "บันทึกแล้ว") => {
-    try { await YBStore.save(YB.data); YB.render(); YB.toast(msg); }
-    catch (e) { console.error(e); YB.toast("บันทึกไม่สำเร็จ: " + e.message); }
+    if (YB.loadFailed) { YB.toast("โหลดข้อมูลจากเซิร์ฟเวอร์ไม่สำเร็จ — รีเฟรชหน้าก่อนแก้ไข เพื่อไม่ให้ข้อมูลเดิมถูกทับ"); return false; }
+    if (saving) { YB.toast("กำลังบันทึกอยู่ รอสักครู่…"); return false; }
+    saving = true;
+    try {
+      if (REMOTE) YB.toast("กำลังบันทึก…");
+      await YBStore.save(YB.data, (n, total) => YB.toast(`กำลังอัปโหลดรูป ${n}/${total}…`));
+      YB.render(); YB.toast(msg); return true;
+    } catch (e) { console.error(e); YB.toast("บันทึกไม่สำเร็จ: " + e.message); return false; }
+    finally { saving = false; }
   };
   const uid = (p) => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -36,30 +43,35 @@
 
   /* ---------- login ---------- */
   const modal = $("#loginModal"), form = $("#loginForm");
+  if (REMOTE) {
+    form.username.type = "email";
+    form.username.closest("label").firstChild.textContent = "Email";
+  }
   function openLogin() { modal.hidden = false; $("#loginError").textContent = ""; form.reset(); setTimeout(() => form.username.focus(), 50); }
   modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-close]")) modal.hidden = true; });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const auth = await YBStore.getAuth();
-    const ok = form.username.value.trim() === auth.username && (await sha256(form.password.value)) === auth.passwordHash;
-    if (!ok) { $("#loginError").textContent = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"; form.password.value = ""; return; }
-    sessionStorage.setItem(SESSION, "1");
+    const btn = form.querySelector("[type=submit]");
+    btn.disabled = true; $("#loginError").textContent = "";
+    try { await YBStore.signIn(form.username.value.trim(), form.password.value); }
+    catch (err) { $("#loginError").textContent = err.message; form.password.value = ""; return; }
+    finally { btn.disabled = false; }
     document.body.classList.add("is-admin");
     modal.hidden = true;
     openPanel();
   });
 
-  function open() { loggedIn() ? openPanel() : openLogin(); }
+  async function open() { (await YBStore.isAdmin().catch(() => false)) ? openPanel() : openLogin(); }
   $("#adminBtn").addEventListener("click", open);
-  if (loggedIn()) document.body.classList.add("is-admin");
+  YBStore.isAdmin().then((ok) => ok && document.body.classList.add("is-admin")).catch(() => {});
 
   /* ---------- panel ---------- */
   const panel = $("#admin"), main = $("#adminMain");
   function openPanel() { panel.hidden = false; document.body.style.overflow = "hidden"; draw(); }
   function closePanel() { panel.hidden = true; document.body.style.overflow = ""; editing = null; }
   $("#adminClose").addEventListener("click", closePanel);
-  $("#adminLogout").addEventListener("click", () => {
-    sessionStorage.removeItem(SESSION); document.body.classList.remove("is-admin"); closePanel(); YB.toast("ออกจากระบบแล้ว");
+  $("#adminLogout").addEventListener("click", async () => {
+    await YBStore.signOut(); document.body.classList.remove("is-admin"); closePanel(); YB.toast("ออกจากระบบแล้ว");
   });
   $$(".admin-side [data-tab]").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab; editing = null;
@@ -254,13 +266,18 @@
   function drawSettings() {
     main.innerHTML = `
       <h2>ตั้งค่า / สำรองข้อมูล</h2>
-      <p class="hint">ข้อมูลทั้งหมดเก็บอยู่ในเบราว์เซอร์เครื่องนี้ — ควรกด "ส่งออก" เก็บไว้เป็นไฟล์เสมอ</p>
-      <form class="box" id="pwForm"><h3>เปลี่ยนชื่อผู้ใช้ / รหัสผ่าน</h3>
-        <label class="field">ชื่อผู้ใช้ใหม่<input name="u" required /></label>
-        <div class="two"><label class="field">รหัสผ่านใหม่<input name="p1" type="password" minlength="6" required /></label>
+      <p class="hint">${REMOTE
+        ? 'ข้อมูลเก็บอยู่บน Supabase — ทุกคนที่เปิดเว็บเห็นข้อมูลเดียวกัน · ล็อคอินอยู่ในชื่อ <b id="whoami"></b>'
+        : 'ข้อมูลทั้งหมดเก็บอยู่ในเบราว์เซอร์เครื่องนี้ (ยังไม่ได้เชื่อม Supabase) — ควรกด "ส่งออก" เก็บไว้เป็นไฟล์เสมอ'}</p>
+      <form class="box" id="pwForm"><h3>${REMOTE ? "เปลี่ยนรหัสผ่าน" : "เปลี่ยนชื่อผู้ใช้ / รหัสผ่าน"}</h3>
+        ${REMOTE ? "" : '<label class="field">ชื่อผู้ใช้ใหม่<input name="u" required /></label>'}
+        <div class="two"><label class="field">รหัสผ่านใหม่<input name="p1" type="password" minlength="${REMOTE ? 8 : 6}" required /></label>
         <label class="field">ยืนยันรหัสผ่าน<input name="p2" type="password" required /></label></div>
         <div class="form-actions"><button class="btn-gold">เปลี่ยนรหัสผ่าน</button></div>
       </form>
+      ${REMOTE ? `<div class="box" id="migrateBox"><h3>ย้ายข้อมูลเก่าขึ้น Supabase</h3>
+        <p class="hint" id="migrateHint" style="margin:0 0 12px">กำลังตรวจข้อมูลในเบราว์เซอร์เครื่องนี้…</p>
+        <button class="btn-gold" id="migrate" hidden>ย้ายข้อมูลจากเครื่องนี้ขึ้นเว็บ</button></div>` : ""}
       <div class="box"><h3>สำรองข้อมูล</h3>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn-gold" id="exp">ส่งออกเป็นไฟล์ (.json)</button>
@@ -268,14 +285,39 @@
           <button class="btn-ghost btn-danger" id="rst">คืนค่าเริ่มต้นทั้งหมด</button>
         </div>
       </div>`;
-    YBStore.getAuth().then((a) => ($("#pwForm").u.value = a.username));
+    YBStore.currentUser().then((u) => {
+      if ($("#whoami")) $("#whoami").textContent = u;
+      if ($("#pwForm").u) $("#pwForm").u.value = u;
+    });
     $("#pwForm").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
       if (f.p1.value !== f.p2.value) return YB.toast("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
-      await YBStore.setAuth({ username: f.u.value.trim(), passwordHash: await sha256(f.p1.value) });
-      f.p1.value = f.p2.value = ""; YB.toast("เปลี่ยนรหัสผ่านแล้ว");
+      try {
+        if (REMOTE) await YBStore.changePassword(f.p1.value);
+        else await YBStore.changeCredentials(f.u.value.trim(), f.p1.value);
+        f.p1.value = f.p2.value = ""; YB.toast("เปลี่ยนรหัสผ่านแล้ว");
+      } catch (err) { YB.toast("เปลี่ยนรหัสผ่านไม่สำเร็จ: " + err.message); }
     };
+    if (REMOTE) {
+      YBStore.loadLocalData().then((local) => {
+        const hint = $("#migrateHint"), btn = $("#migrate");
+        if (!hint) return;
+        if (!local) { hint.textContent = "ไม่พบข้อมูลเก่าในเบราว์เซอร์เครื่องนี้"; return; }
+        const real = local.members.filter((m) => !m.sample).length;
+        hint.textContent = `พบข้อมูลที่เคยกรอกไว้ในเครื่องนี้: สมาชิก ${real} คน, รูปในแกลเลอรี ${local.gallery.length} รูป — กดปุ่มเพื่ออัปโหลดขึ้น Supabase (จะแทนที่ข้อมูลบนเว็บตอนนี้ทั้งหมด)`;
+        btn.hidden = false;
+        btn.onclick = async () => {
+          if (!confirm("แทนที่ข้อมูลบนเว็บด้วยข้อมูลจากเครื่องนี้?")) return;
+          const prev = YB.data;
+          YB.data = local;
+          btn.disabled = true;
+          const ok = await save("ย้ายข้อมูลขึ้น Supabase เรียบร้อย");
+          btn.disabled = false;
+          if (!ok) YB.data = prev;
+        };
+      });
+    }
     $("#exp").onclick = () => {
       const blob = new Blob([JSON.stringify(YB.data, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
@@ -287,12 +329,15 @@
       try {
         const d = JSON.parse(await file.text());
         if (!d.site || !Array.isArray(d.members) || !Array.isArray(d.gallery)) throw new Error("รูปแบบไฟล์ไม่ถูกต้อง");
-        YB.data = d; await save("นำเข้าข้อมูลแล้ว");
+        const prev = YB.data;
+        YB.data = d;
+        if (!(await save("นำเข้าข้อมูลแล้ว"))) YB.data = prev;
       } catch (err) { YB.toast("นำเข้าไม่สำเร็จ: " + err.message); }
     };
     $("#rst").onclick = async () => {
       if (!confirm("ลบข้อมูลที่แก้ไขทั้งหมดและกลับไปใช้ค่าเริ่มต้น? (ย้อนกลับไม่ได้ ถ้าไม่ได้ส่งออกไว้)")) return;
-      await YBStore.reset(); YB.data = YBStore.defaults(); YB.render(); YB.toast("คืนค่าเริ่มต้นแล้ว");
+      try { await YBStore.reset(); YB.data = YBStore.defaults(); YB.render(); YB.toast("คืนค่าเริ่มต้นแล้ว"); }
+      catch (err) { YB.toast("คืนค่าไม่สำเร็จ: " + err.message); }
     };
   }
 
