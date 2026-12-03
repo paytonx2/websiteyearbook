@@ -211,8 +211,8 @@
         <span class="cv-orn"></span>
       </div></div>`;
 
-  function show() { render(); ui(); }
-  function render() {
+  function show() { renderBook(); ui(); }
+  function renderBook() {
     book.classList.toggle("closed", closed);
     $("#front").innerHTML = closed ? `<div class="sheet right cover-face">${coverHTML()}</div>` : "";
     if (closed) { pageL.innerHTML = pageR.innerHTML = ""; return; }
