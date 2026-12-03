@@ -99,19 +99,28 @@
 
     <!-- ===== MEMBERS ===== -->
     <section class="page" id="page-members">
-      <div class="section-head">
-        <div class="ornament" aria-hidden="true"></div>
-        <h1 class="gold-title">Members</h1>
-        <p class="subtitle"><span data-bind="heroSubtitle">Gryffindor House</span></p>
+      <h1 class="sr-only">Members</h1>
+      <!-- หนังสือรุ่นแบบกางสองหน้า: พลิกหน้าด้วยลูกศร / ปุ่มคีย์บอร์ด / ล้อเมาส์ / ปัด -->
+      <div class="book-stage" id="bookStage">
+        <button class="book-nav prev" id="bookPrev" aria-label="หน้าก่อนหน้า"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z"/></svg></button>
+        <div class="book" id="book">
+          <div class="book-cover" aria-hidden="true"></div>
+          <div class="front" id="front" role="button" aria-label="เปิดหนังสือ"></div>
+          <div class="sheet left" id="pageL"></div>
+          <div class="sheet right" id="pageR"></div>
+          <div class="book-spine" aria-hidden="true"></div>
+          <nav class="book-tabs" id="bookTabs" aria-label="ไปที่ตัวอักษร"></nav>
+        </div>
+        <button class="book-nav next" id="bookNext" aria-label="หน้าถัดไป"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M8.6 4.6 16 12l-7.4 7.4 1.4 1.4 8.8-8.8L10 3.2z"/></svg></button>
       </div>
-      <div class="member-tools">
+      <div class="book-bar">
         <label class="search">
           <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
           <input id="memberSearch" type="search" placeholder="ค้นหาชื่อ / ตำแหน่ง" />
         </label>
+        <div class="book-progress" id="bookProgress" aria-hidden="true"><i></i></div>
+        <span class="book-count" id="bookCount"></span>
       </div>
-      <div class="cards" id="cards"></div>
-      <p class="empty-note" id="membersEmpty" hidden>ไม่พบสมาชิกที่ค้นหา</p>
     </section>
 
     <!-- ===== GALLERY ===== -->
