@@ -874,11 +874,11 @@ body[data-page="members"] .foot { display: none; }
 .book.closed .book-cover::after { opacity: 0; }
 .book.closed > .sheet, .book.closed .book-spine, .book.closed .book-tabs { display: none; }
 
-.front { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; z-index: 5; display: none; cursor: pointer; }
-.book.single .front { left: 0; width: 100%; }
-.book.closed .front { display: block; }
-.front .sheet { left: 0; width: 100%; }
-.front:hover .cv-title { filter: drop-shadow(0 0 10px rgba(255,190,100,.35)); }
+#front { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; z-index: 5; display: none; cursor: pointer; }
+.book.single #front { left: 0; width: 100%; }
+.book.closed #front { display: block; }
+#front .sheet { left: 0; width: 100%; }
+#front:hover .cv-title { filter: drop-shadow(0 0 10px rgba(255,190,100,.35)); }
 
 /* ผิวปก: หนังสีแดงเลือดหมู */
 .sheet.cover-face { border-radius: 2px 6px 6px 2px; box-shadow: none; color: var(--gold-hi);
@@ -924,10 +924,10 @@ body[data-page="members"] .foot { display: none; }
 .book.opening:not(.single) .book-cover { clip-path: inset(0 0 0 50%); }
 .book.opening:not(.single) .book-cover::after { opacity: 0; }
 
-.front, .leaf.cover-leaf { top: -12px; height: calc(100% + 26px); left: 50%; width: calc(50% + 16px); }
-.book.single .front, .leaf.cover-leaf.solo { top: -10px; height: calc(100% + 22px); left: 0; width: calc(100% + 10px); }
-.front .sheet.cover-face, .leaf.cover-leaf .sheet.cover-face { border-radius: 2px 7px 7px 2px; }
-.front .sheet.cover-face { box-shadow: 0 30px 60px rgba(0,0,0,.75), 0 0 0 1px #1a0203; }
+#front, .leaf.cover-leaf { top: -12px; height: calc(100% + 26px); left: 50%; width: calc(50% + 16px); }
+.book.single #front, .leaf.cover-leaf.solo { top: -10px; height: calc(100% + 22px); left: 0; width: calc(100% + 10px); }
+#front .sheet.cover-face, .leaf.cover-leaf .sheet.cover-face { border-radius: 2px 7px 7px 2px; }
+#front .sheet.cover-face { box-shadow: 0 30px 60px rgba(0,0,0,.75), 0 0 0 1px #1a0203; }
 .leaf.cover-leaf .face.rear { border-radius: 7px 2px 2px 7px; }
 .leaf.cover-leaf .face.rear::after { background: linear-gradient(to left, rgba(0,0,0,.45), transparent 4%); }
 /* หน้าแรกที่ติดอยู่ด้านในปก (ตำแหน่งตรงกับหน้าซ้ายจริง) */
